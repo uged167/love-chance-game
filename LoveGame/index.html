@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>戀愛契機</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #111;
+            margin: 0;
+            padding: 0;
+            user-select: none; /* 防止反白文字 */
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #000;
+        }
+
+        #game-area {
+            position: relative;
+            width: 100%;
+            max-width: 1280px;
+            height: 100%;
+            max-height: 720px;
+            background-color: #222;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            aspect-ratio: 16/9;
+        }
+
+        /* 背景圖層 */
+        .bg-img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            transition: opacity 0.5s ease;
+        }
+
+        /* 角色圖層 */
+        #char-layer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 85%;
+            z-index: 5;
+            display: flex;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .char-img {
+            position: absolute;
+            bottom: -5%;
+            height: 95%;
+            object-fit: contain;
+            transition: all 0.3s ease;
+            opacity: 0;
+            filter: brightness(0.6);
+            transform: scale(0.95);
+        }
+
+        .char-left { left: 5%; }
+        .char-right { right: 5%; }
+        .char-center { left: 50%; transform: translateX(-50%) scale(0.95); }
+
+        /* 角色活躍狀態 (正在說話) */
+        .char-img.active-speaker {
+            filter: brightness(1.1);
+            transform: scale(1.02);
+            z-index: 10;
+        }
+        .char-center.active-speaker {
+            transform: translateX(-50%) scale(1.02);
+        }
+        
+        /* 角色顯示狀態 */
+        .char-img.visible {
+            opacity: 1;
+        }
+
+        /* UI 圖層 (對話框與選擇肢) */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            pointer-events: none;
+        }
+
+        #textbox-wrapper {
+            width: 100%;
+            padding: 20px 40px 30px 40px;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        #textbox {
+            background: rgba(20, 20, 20, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.7);
+            border-radius: 12px;
+            padding: 25px 30px;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        #speaker-name {
+            position: absolute;
+            top: -22px;
+            left: 30px;
+            background: #fff;
+            color: #222;
+            padding: 6px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1.3rem;
+            border: 2px solid rgba(20, 20, 20, 0.85);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            display: none; /* 預設隱藏，有名字時顯示 */
+        }
+
+        #dialogue-text {
+            color: #fff;
+            font-size: 1.5rem;
+            line-height: 1.6;
+            min-height: 4.8rem;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+
+        /* 選擇肢介面 */
+        #choices-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            pointer-events: auto;
+            opacity: 0;
+            transition: opacity 0.3s;
+            display: none;
+        }
+
+        .choice-btn {
+            background: rgba(255, 255, 255, 0.95);
+            color: #111;
+            border: 2px solid #ddd;
+            padding: 18px 40px;
+            margin: 12px;
+            font-size: 1.4rem;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 80%;
+            max-width: 600px;
+            text-align: center;
+            font-weight: bold;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+        }
+
+        .choice-btn:hover {
+            background: #ff7bac;
+            color: #fff;
+            border-color: #ff7bac;
+            transform: scale(1.05);
+        }
+
+        /* 封面畫面 */
+        #cover-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 50;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        #cover-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.9;
+        }
+
+        #start-btn {
+            z-index: 51;
+            background: #ff7bac;
+            color: white;
+            padding: 15px 60px;
+            font-size: 2.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            border: 3px solid white;
+            font-weight: bold;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+            transition: transform 0.2s, background 0.2s;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+            margin-top: 300px;
+        }
+
+        #start-btn:hover {
+            transform: scale(1.1);
+            background: #ff5e99;
+        }
+
+        .system-text {
+            color: #ffd700 !important; /* 系統訊息/成就使用金色 */
+            font-weight: bold;
+        }
+
+        .hidden-force {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="game-area">
+        
+        <!-- 封面層 -->
+        <div id="cover-screen">
+            <!-- 增加圖片錯誤備援機制以防副檔名不符 -->
+            <img id="cover-bg" src="pictures/Cover.png" onerror="this.src='pictures/Cover.jpg'" alt="遊戲封面">
+            <button id="start-btn" onclick="startGame()">開始遊戲</button>
+        </div>
+
+        <!-- 背景層 -->
+        <img id="bg-img" class="bg-img" src="pictures/BusBG.png" onerror="this.src='pictures/BusBG.jpg'" alt="背景">
+
+        <!-- 角色立繪層 -->
+        <div id="char-layer">
+            <img id="char-May" src="pictures/May.png" class="char-img char-left" alt="小美">
+            <img id="char-Ming" src="pictures/Ming.png" class="char-img char-center" alt="小明">
+            <img id="char-Haw" src="pictures/Haw.png" onerror="this.src='pictures/Haw.jpg'" class="char-img char-right" alt="小花">
+        </div>
+
+        <!-- 對話框與 UI 層 -->
+        <div id="ui-layer">
+            <div id="textbox-wrapper" onclick="advanceDialogue()">
+                <div id="textbox">
+                    <div id="speaker-name">角色名</div>
+                    <div id="dialogue-text">這裡是對話內容...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 選擇肢層 -->
+        <div id="choices-container">
+            <!-- 按鈕將由 JS 動態生成 -->
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // --- 劇本資料定義 ---
+    const storyData = {
+        "start": {
+            lines: [
+                { speaker: "旁白", text: "公車搖搖晃晃地行進中。車內人很多，空氣中瀰漫著淡淡的晨光。", chars: [] },
+                { speaker: "旁白", text: "小明站在公車後門附近，左邊是安靜看書的小美，右邊是正努力平衡身體、提著大袋子的小花。", chars: ["May", "Haw", "Ming"] }
+            ],
+            choices: [
+                { text: "主動幫小花提袋子。", target: "A1" },
+                { text: "鼓起勇氣搭訕看書的小美。", target: "A2" },
+                { text: "低頭玩手機，安全第一。", target: "A3" }
+            ]
+        },
+        "A1": {
+            lines: [
+                { speaker: "小明", text: "「那個...東西看起來很重，要不要我幫妳提著？我也在那一站下車。」", chars: ["Ming", "Haw"] },
+                { speaker: "旁白", text: "小花愣了一下，隨即綻放燦爛的笑容。", chars: ["Ming", "Haw"] },
+                { speaker: "小花", text: "「真的嗎？太感謝了！我是美術社的，今天要搬這些石膏模型真的快累死了。」", chars: ["Ming", "Haw"] }
+            ],
+            choices: [
+                { text: "「我也很喜歡畫畫，這模型看起來很精緻。」", target: "A1_Success" },
+                { text: "「這真的很重，妳力氣也太小了吧？」", target: "A1_Fail" }
+            ]
+        },
+        "A1_Success": {
+            lines: [
+                { speaker: "旁白", text: "小花雙眼發亮，兩人聊得投機。", chars: ["Ming", "Haw"] },
+                { speaker: "小花", text: "下車前，小花主動遞出手機：「你是個好人，我們可以加個好友交換作品嗎？」", chars: ["Ming", "Haw"] },
+                { speaker: "系統", text: "【獲得成就：美術社的專屬模特】", chars: ["Ming", "Haw"] }
+            ],
+            choices: [
+                { text: "繼續前往下車點...", target: "Scene3" }
+            ]
+        },
+        "A1_Fail": {
+            lines: [
+                { speaker: "旁白", text: "小花笑容凝固。", chars: ["Ming", "Haw"] },
+                { speaker: "小花", text: "「喔...謝謝你的體力，但我想我可以自己拿了。」她默默退到一旁。", chars: ["Ming", "Haw"] },
+                { speaker: "系統", text: "【結局：普通的路人】", chars: [] }
+            ],
+            choices: []
+        },
+        "A2": {
+            lines: [
+                { speaker: "旁白", text: "小明輕輕拍了拍小美的肩膀。小美摘下一邊耳機，疑惑地看著你。", chars: ["Ming", "May"] },
+                { speaker: "小明", text: "「妳看的這本書...作者是 XXX 嗎？我也很喜歡他的風格。」", chars: ["Ming", "May"] }
+            ],
+            choices: [
+                { text: "深入討論書中關於「孤獨」的主題。", target: "A2_Success" },
+                { text: "問她：「這本書很厚，妳真的看得懂嗎？」", target: "A2_Fail" }
+            ]
+        },
+        "A2_Success": {
+            lines: [
+                { speaker: "旁白", text: "小美露出一絲難得的驚訝，點了點頭。", chars: ["Ming", "May"] },
+                { speaker: "小美", text: "下車前，她合上書本，對你輕聲說：「很少遇到跟我品味一樣的人，明天同一班車見。」", chars: ["Ming", "May"] },
+                { speaker: "系統", text: "【獲得成就：文藝少女的共鳴】", chars: ["Ming", "May"] }
+            ],
+            choices: []
+        },
+        "A2_Fail": {
+            lines: [
+                { speaker: "旁白", text: "小美冷冷地看了你一眼，戴回耳機，把身體轉向窗外。", chars: ["Ming", "May"] },
+                { speaker: "系統", text: "【結局：空氣般的尷尬】", chars: [] }
+            ],
+            choices: []
+        },
+        "A3": {
+            lines: [
+                { speaker: "旁白", text: "小明決定保持低調。公車到站了，小花提著重物辛苦地下車，小美則優雅地消失在人群中。", chars: ["Ming"] },
+                { speaker: "旁白", text: "小明嘆了口氣，走進校門。", chars: ["Ming"] }
+            ],
+            choices: [
+                { text: "(後悔) 剛才如果開口就好了...", target: "A3_End" }
+            ]
+        },
+        "A3_End": {
+            lines: [
+                { speaker: "旁白", text: "又是無事發生的、平凡的一天。", chars: [] },
+                { speaker: "系統", text: "【結局：單身狗的日常】", chars: [] }
+            ],
+            choices: []
+        },
+        "Scene3": {
+            lines: [
+                { speaker: "旁白", text: "小明幫小花提東西，下車時不小心撞到小美。", chars: ["Ming", "Haw", "May"] },
+                { speaker: "小花", text: "「小心！」", chars: ["Ming", "Haw", "May"] },
+                { speaker: "小美", text: "「...是你？」", chars: ["Ming", "Haw", "May"] },
+                { speaker: "旁白", text: "兩位少女對視一眼。", chars: ["Ming", "Haw", "May"] }
+            ],
+            choices: [
+                { text: "「要不要...我們三個一起去喝杯咖啡？」", target: "Scene3_End" }
+            ]
+        },
+        "Scene3_End": {
+            lines: [
+                { speaker: "系統", text: "雖然機率極低，但你竟然同時拿到了兩人的聯繫方式！這就是傳說中的公車傳說嗎？", chars: ["Ming", "Haw", "May"] },
+                { speaker: "系統", text: "【神級結局：左右逢源】", chars: ["Ming", "Haw", "May"] }
+            ],
+            choices: []
+        }
+    };
+
+    // --- 遊戲狀態 ---
+    let currentSceneId = "start";
+    let currentLineIdx = 0;
+    let isChoiceMode = false;
+
+    const charIdMap = {
+        "小花": "Haw",
+        "小美": "May",
+        "小明": "Ming"
+    };
+
+    // --- 遊戲邏輯函數 ---
+    function startGame() {
+        document.getElementById('cover-screen').style.display = 'none';
+        loadScene("start");
+    }
+
+    function loadScene(sceneId) {
+        currentSceneId = sceneId;
+        currentLineIdx = 0;
+        isChoiceMode = false;
+        document.getElementById('choices-container').style.display = 'none';
+        document.getElementById('choices-container').style.opacity = '0';
+        updateScreen();
+    }
+
+    function updateScreen() {
+        const scene = storyData[currentSceneId];
+        const line = scene.lines[currentLineIdx];
+
+        // 1. 更新文字與名稱
+        const speakerNameEl = document.getElementById('speaker-name');
+        const dialogueTextEl = document.getElementById('dialogue-text');
+
+        if (line.speaker === "旁白" || line.speaker === "系統") {
+            speakerNameEl.style.display = 'none';
+        } else {
+            speakerNameEl.style.display = 'block';
+            speakerNameEl.textContent = line.speaker;
+        }
+
+        dialogueTextEl.textContent = line.text;
+        
+        // 系統訊息特殊樣式
+        if (line.speaker === "系統") {
+            dialogueTextEl.classList.add("system-text");
+        } else {
+            dialogueTextEl.classList.remove("system-text");
+        }
+
+        // 2. 更新立繪狀態
+        const allChars = document.querySelectorAll('.char-img');
+        allChars.forEach(el => {
+            el.classList.remove('visible');
+            el.classList.remove('active-speaker');
+        });
+
+        line.chars.forEach(charId => {
+            const charEl = document.getElementById(`char-${charId}`);
+            if (charEl) {
+                charEl.classList.add('visible');
+                // 如果該角色正在說話，讓他亮起放大
+                if (charIdMap[line.speaker] === charId) {
+                    charEl.classList.add('active-speaker');
+                }
+            }
+        });
+    }
+
+    function advanceDialogue() {
+        if (isChoiceMode) return; // 選擇模式下點擊對話框無效
+
+        const scene = storyData[currentSceneId];
+        
+        if (currentLineIdx < scene.lines.length - 1) {
+            // 還有下一句
+            currentLineIdx++;
+            updateScreen();
+        } else {
+            // 對話結束，顯示選擇肢或結局
+            showChoices(scene.choices);
+        }
+    }
+
+    function showChoices(choices) {
+        isChoiceMode = true;
+        const container = document.getElementById('choices-container');
+        container.innerHTML = ''; // 清空舊按鈕
+
+        if (choices && choices.length > 0) {
+            choices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.textContent = choice.text;
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    loadScene(choice.target);
+                };
+                container.appendChild(btn);
+            });
+        } else {
+            // 沒有選擇肢代表遊戲結束，顯示重新開始按鈕
+            const restartBtn = document.createElement('button');
+            restartBtn.className = 'choice-btn';
+            restartBtn.textContent = "重新開始遊戲";
+            restartBtn.onclick = (e) => {
+                e.stopPropagation();
+                document.getElementById('cover-screen').style.display = 'flex';
+                loadScene("start"); // 雖然回封面，還是重置狀態
+            };
+            container.appendChild(restartBtn);
+        }
+
+        container.style.display = 'flex';
+        // 使用 setTimeout 確保 display:flex 生效後再執行 opacity 動畫
+        setTimeout(() => {
+            container.style.opacity = '1';
+        }, 10);
+    }
+</script>
+
+</body>
+</html>
